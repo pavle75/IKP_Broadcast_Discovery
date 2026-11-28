@@ -1,0 +1,15 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="ClientApp/ClientApp.vcxproj" Id="acdb9b4b-6c1c-46f1-9f2a-18609a1bb492" />
+  <Project Path="Common/Common.vcxproj" Id="ddacd1ba-0dc8-4cb0-b8d1-5388831995e9" />
+  <Project Path="DataStructures/DataStructures.vcxproj" Id="a4fcff3d-84ee-4ac2-a7f7-dedfcde45c50" />
+  <Project Path="Discovery/Discovery.vcxproj" Id="2e06b837-14fa-435c-8e42-e86133cb5145" />
+  <Project Path="Networking/Networking.vcxproj" Id="f0fa2a12-cba7-4fe2-bc46-863238154aeb" />
+  <Project Path="Protocol/Protocol.vcxproj" Id="eefae22d-7ffc-4891-a6af-6d5a8c26694a" />
+  <Project Path="Service/Service.vcxproj" Id="49d468b6-85e0-41c5-84eb-2024c5c1bd6c" />
+  <Project Path="ServiceApp/ServiceApp.vcxproj" Id="8a3c2a2b-0b78-42a0-97b7-236ed9db3f8e" />
+  <Project Path="Tests/Tests.vcxproj" Id="3e05bd87-a88d-449f-974c-e548772c4f3f" />
+</Solution>
