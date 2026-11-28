@@ -153,7 +153,13 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="DiscoveryListener.cpp" />
     <ClCompile Include="ProjectSetup.cpp" />
+    <ClCompile Include="ServiceInstance.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="DiscoveryListener.h" />
+    <ClInclude Include="ServiceInstance.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
