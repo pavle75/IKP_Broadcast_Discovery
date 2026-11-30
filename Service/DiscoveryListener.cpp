@@ -1,5 +1,8 @@
 #include "DiscoveryListener.h"
 
+#include <winsock2.h>
+#include <ws2tcpip.h>
+
 #include <stdio.h>
 #include <string.h>
 
@@ -15,6 +18,7 @@ DiscoveryListener::DiscoveryListener()
 	minJitterMs_(0),
 	maxJitterMs_(50),
 	randomState_(0),
+	cacheInitialized_(false),
 	threadHandle_(0),
 	stopEvent_(0),
 	initialized_(false),
@@ -48,6 +52,16 @@ bool DiscoveryListener::Initialize(
 	if (randomState_ == 0) {
 		randomState_ = 0xA341316Cu;
 	}
+
+	if (!duplicateRequests_.Initialize(16) ||
+		!requestOrder_.Initialize(
+			DISCOVERY_CACHE_CAPACITY,
+			DISCOVERY_CACHE_KEY_SIZE)) {
+		duplicateRequests_.Clear();
+		requestOrder_.Clear();
+		return false;
+	}
+	cacheInitialized_ = true;
 
 	initialized_ = true;
 	return true;
@@ -174,6 +188,14 @@ void DiscoveryListener::Run() {
 			continue;
 		}
 
+		if (IsDuplicate(sender, request.requestId)) {
+			continue;
+		}
+
+		if (!RememberRequest(sender, request.requestId)) {
+			continue;
+		}
+
 		const unsigned jitterRange =
 			maxJitterMs_ - minJitterMs_;
 
@@ -191,6 +213,16 @@ void DiscoveryListener::Run() {
 			request,
 			&response)) {
 			continue;
+		}
+
+		if (!instance_->HasAdvertisedHost()) {
+			if (!ResolveAdvertisedHost(
+					sender,
+					response.host,
+					sizeof(response.host))) {
+				printf("Could not resolve advertised host\n");
+				continue;
+			}
 		}
 
 		char responseBuffer[MAX_DATAGRAM];
@@ -240,4 +272,132 @@ unsigned DiscoveryListener::NextRandom() {
 
 	randomState_ = value;
 	return value;
+}
+
+bool DiscoveryListener::BuildRequestKey(
+	const Endpoint& sender,
+	unsigned long requestId,
+	char* key,
+	int capacity) const {
+	if (key == 0 || capacity <= 0) {
+		return false;
+	}
+
+	const int written = snprintf(
+		key,
+		capacity,
+		"%s:%u:%lu",
+		sender.host,
+		sender.port,
+		requestId);
+
+	return written >= 0 && written < capacity;
+}
+
+bool DiscoveryListener::IsDuplicate(
+	const Endpoint& sender,
+	unsigned long requestId) {
+	if (!cacheInitialized_) {
+		return false;
+	}
+
+	char key[DISCOVERY_CACHE_KEY_SIZE];
+	if (!BuildRequestKey(sender, requestId, key, sizeof(key))) {
+		return false;
+	}
+
+	return duplicateRequests_.Find(key) != 0;
+}
+
+bool DiscoveryListener::RememberRequest(
+	const Endpoint& sender,
+	unsigned long requestId) {
+	if (!cacheInitialized_) {
+		return false;
+	}
+
+	char key[DISCOVERY_CACHE_KEY_SIZE];
+	if (!BuildRequestKey(sender, requestId, key, sizeof(key))) {
+		return false;
+	}
+
+	if (duplicateRequests_.Find(key) != 0) {
+		return true;
+	}
+
+	if (requestOrder_.IsFull()) {
+		char oldest[DISCOVERY_CACHE_KEY_SIZE];
+		if (requestOrder_.Pop(oldest)) {
+			duplicateRequests_.Remove(oldest);
+		}
+	}
+
+	if (!duplicateRequests_.Insert(key, reinterpret_cast<void*>(1)) ||
+		!requestOrder_.Push(key)) {
+		return false;
+	}
+
+	return true;
+}
+
+bool DiscoveryListener::ResolveAdvertisedHost(
+	const Endpoint& requester,
+	char* host,
+	int capacity) {
+	if (host == 0 || capacity < 16) {
+		return false;
+	}
+
+	SOCKET routeSocket =
+		socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	if (routeSocket == INVALID_SOCKET) {
+		printf("Host resolution socket failed: %d\n", WSAGetLastError());
+		return false;
+	}
+
+	sockaddr_in requesterAddress;
+	memset(&requesterAddress, 0, sizeof(requesterAddress));
+	requesterAddress.sin_family = AF_INET;
+	requesterAddress.sin_port = htons(requester.port);
+
+	if (inet_pton(
+			AF_INET,
+			requester.host,
+			&requesterAddress.sin_addr) != 1) {
+		closesocket(routeSocket);
+		return false;
+	}
+
+	if (connect(
+			routeSocket,
+			reinterpret_cast<const sockaddr*>(&requesterAddress),
+			sizeof(requesterAddress)) == SOCKET_ERROR) {
+		printf("Host resolution connect failed: %d\n", WSAGetLastError());
+		closesocket(routeSocket);
+		return false;
+	}
+
+	sockaddr_in localAddress;
+	int localAddressLength = sizeof(localAddress);
+	memset(&localAddress, 0, sizeof(localAddress));
+
+	if (getsockname(
+			routeSocket,
+			reinterpret_cast<sockaddr*>(&localAddress),
+			&localAddressLength) == SOCKET_ERROR) {
+		printf("Host resolution getsockname failed: %d\n", WSAGetLastError());
+		closesocket(routeSocket);
+		return false;
+	}
+
+	closesocket(routeSocket);
+
+	const char* result = inet_ntop(
+		AF_INET,
+		&localAddress.sin_addr,
+		host,
+		capacity);
+
+	return result != 0 &&
+		strcmp(host, "0.0.0.0") != 0;
 }

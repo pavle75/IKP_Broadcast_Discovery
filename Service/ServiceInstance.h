@@ -18,6 +18,8 @@ public:
 		const DiscoverRequest& request,
 		DiscoverResponse* response) const;
 
+	bool HasAdvertisedHost() const;
+
 	const char* GetServiceName() const;
 	const char* GetAdvertisedHost() const;
 	unsigned short GetServicePort() const;

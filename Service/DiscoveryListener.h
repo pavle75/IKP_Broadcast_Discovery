@@ -58,6 +58,11 @@ private:
 		char* key,
 		int capacity) const;
 
+	static bool ResolveAdvertisedHost(
+		const Endpoint& requester,
+		char* host,
+		int capacity);
+
 	UdpSocket socket_;
 	ServiceInstance* instance_;
 

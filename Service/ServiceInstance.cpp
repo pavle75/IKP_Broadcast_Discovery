@@ -64,7 +64,8 @@ bool ServiceInstance::Initialize(
 		return false;
 	}
 
-	if (!IsValidIpv4Address(advertisedHost)) {
+	if (advertisedHost[0] != '\0' &&
+		!IsValidIpv4Address(advertisedHost)) {
 		printf("Invalid advertised IPv4 host\n");
 		return false;
 	}
@@ -141,6 +142,10 @@ const char* ServiceInstance::GetServiceName() const {
 
 const char* ServiceInstance::GetAdvertisedHost() const {
 	return advertisedHost_;
+}
+
+bool ServiceInstance::HasAdvertisedHost() const {
+	return initialized_ && advertisedHost_[0] != '\0';
 }
 
 unsigned short ServiceInstance::GetServicePort() const {
