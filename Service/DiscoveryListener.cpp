@@ -124,7 +124,13 @@ void DiscoveryListener::Stop() {
 }
 
 bool DiscoveryListener::IsRunning() const {
-	return running_;
+	if (!running_ || threadHandle_ == 0) {
+		return false;
+	}
+
+	// The worker thread handle is signaled once the thread has exited,
+	// so this also turns false if Run() ends on its own.
+	return WaitForSingleObject(threadHandle_, 0) == WAIT_TIMEOUT;
 }
 
 DWORD WINAPI DiscoveryListener::ThreadEntry(void* parameter) {

@@ -46,6 +46,32 @@ namespace {
 		return static_cast<unsigned>(value);
 	}
 
+	// Console control events arrive on a separate OS thread, so the handler
+	// only signals; the main thread does the actual shutdown.
+	HANDLE shutdownRequested = 0;
+	HANDLE cleanupDone = 0;
+
+	BOOL WINAPI ConsoleHandler(DWORD controlType) {
+		switch (controlType) {
+		case CTRL_C_EVENT:
+		case CTRL_BREAK_EVENT:
+			SetEvent(shutdownRequested);
+			return TRUE;
+
+		case CTRL_CLOSE_EVENT:
+		case CTRL_LOGOFF_EVENT:
+		case CTRL_SHUTDOWN_EVENT:
+			// Windows terminates the process once the handler returns,
+			// so give the main thread a chance to finish cleanup first.
+			SetEvent(shutdownRequested);
+			WaitForSingleObject(cleanupDone, 5000);
+			return TRUE;
+
+		default:
+			return FALSE;
+		}
+	}
+
 	void PrintUsage(const char* programName) {
 		printf(
 			"Usage: %s <serviceName> <servicePort> [advertisedHost] "
@@ -88,6 +114,18 @@ int main(int argc, char** argv) {
 		return 1;
 	}
 
+	shutdownRequested = CreateEventA(0, TRUE, FALSE, 0);
+	cleanupDone = CreateEventA(0, TRUE, FALSE, 0);
+	if (shutdownRequested == 0 || cleanupDone == 0) {
+		printf("CreateEvent failed: %lu\n", GetLastError());
+		return 1;
+	}
+
+	if (!SetConsoleCtrlHandler(ConsoleHandler, TRUE)) {
+		printf("SetConsoleCtrlHandler failed: %lu\n", GetLastError());
+		return 1;
+	}
+
 	WinsockManager winsock;
 	if (!winsock.IsInitialized()) {
 		return 1;
@@ -126,10 +164,24 @@ int main(int argc, char** argv) {
 			: advertisedHost);
 	printf("[INFO] Press Ctrl+C to stop\n");
 
+	bool stoppedByUser = false;
 	while (listener.IsRunning()) {
-		Sleep(250);
+		if (WaitForSingleObject(shutdownRequested, 250) == WAIT_OBJECT_0) {
+			stoppedByUser = true;
+			break;
+		}
+	}
+
+	if (stoppedByUser) {
+		printf("[INFO] Shutdown requested, stopping listener\n");
+	}
+	else {
+		printf("[WARN] Listener thread ended unexpectedly\n");
 	}
 
 	listener.Stop();
-	return 0;
+	printf("[INFO] Service %s stopped\n", argv[1]);
+
+	SetEvent(cleanupDone);
+	return stoppedByUser ? 0 : 1;
 }

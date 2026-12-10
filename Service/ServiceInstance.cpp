@@ -59,6 +59,10 @@ bool ServiceInstance::Initialize(
 	advertisedHost_[0] = '\0';
 	servicePort_ = 0;
 
+	if (advertisedHost == 0) {
+		advertisedHost = "";
+	}
+
 	if (!IsValidServiceName(serviceName)) {
 		printf("Invalid service name\n");
 		return false;

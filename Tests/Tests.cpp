@@ -7,6 +7,9 @@
 #include <stdio.h>
 #include <string.h>
 
+// Defined in ServiceIntegrationTests.cpp; returns the number of failed checks.
+int RunServiceIntegrationTests();
+
 namespace {
 
 	int testsPassed = 0;
@@ -112,6 +115,13 @@ int main() {
 	TestHashMap();
 	TestServiceInstance();
 	TestUdpSocket();
+
+	printf(
+		"\nUnit tests complete: %d passed, %d failed\n",
+		testsPassed,
+		testsFailed);
+
+	testsFailed += RunServiceIntegrationTests();
 
 	printf(
 		"\nTests complete: %d passed, %d failed\n",
