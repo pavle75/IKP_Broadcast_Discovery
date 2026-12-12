@@ -24,12 +24,18 @@
     <ClCompile Include="InstanceSelector.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="FakeTransport.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ResponseCollector.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="InstanceSelector.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="FakeTransport.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
