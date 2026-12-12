@@ -150,12 +150,14 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="DiscoveryClient.cpp" />
     <ClCompile Include="FakeTransport.cpp" />
     <ClCompile Include="InstanceSelector.cpp" />
     <ClCompile Include="ProjectSetup.cpp" />
     <ClCompile Include="ResponseCollector.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="DiscoveryClient.h" />
     <ClInclude Include="FakeTransport.h" />
     <ClInclude Include="InstanceSelector.h" />
     <ClInclude Include="ResponseCollector.h" />
