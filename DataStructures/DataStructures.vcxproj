@@ -140,6 +140,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="CircularBuffer.h" />
+    <ClInclude Include="DynamicArray.h" />
     <ClInclude Include="HashMap.h" />
   </ItemGroup>
   <ItemGroup>
