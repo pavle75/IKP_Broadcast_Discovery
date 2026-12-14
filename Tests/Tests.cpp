@@ -9,6 +9,7 @@
 
 // Defined in ServiceIntegrationTests.cpp; returns the number of failed checks.
 int RunServiceIntegrationTests();
+int RunProtocolTests();
 
 namespace {
 
@@ -111,6 +112,8 @@ namespace {
 }
 
 int main() {
+	testsFailed += RunProtocolTests();
+
 	TestCircularBuffer();
 	TestHashMap();
 	TestServiceInstance();

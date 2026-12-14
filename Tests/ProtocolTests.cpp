@@ -4,7 +4,7 @@
 
 static int passed = 0, failed = 0;
 
-static void Check(bool ok, const char* name) { if (ok) { ++passed; printf("[PASS] %s\\n", name); } else { ++failed; printf("[FAIL] %s\\n", name); } }
+static void Check(bool ok, const char* name) { if (ok) { ++passed; printf("[PASS] %s\n", name); } else { ++failed; printf("[FAIL] %s\n", name); } }
 
 int RunProtocolTests() {
     char buffer[MAX_DATAGRAM + 1];
@@ -31,6 +31,6 @@ int RunProtocolTests() {
     
     const char* badHost = "DISCOVER_RESPONSE|service=A|host=999.1.1.1|port=2|requestId=1";
     Check(ParseDiscoverResponse(badHost, static_cast<int>(strlen(badHost)), &parsedResponse) == ParseStatus::InvalidField, "Reject invalid IPv4 address");
-    printf("Protocol tests: %d passed, %d failed\\n", passed, failed);
+    printf("Protocol tests: %d passed, %d failed\n", passed, failed);
     return failed;
 }
