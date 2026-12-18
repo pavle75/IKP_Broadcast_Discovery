@@ -143,6 +143,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="ClientTests.cpp" />
     <ClCompile Include="ProtocolTests.cpp" />
     <ClCompile Include="Tests.cpp" />
     <ClCompile Include="ServiceIntegrationTests.cpp" />
