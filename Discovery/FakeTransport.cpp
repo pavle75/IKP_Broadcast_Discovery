@@ -6,29 +6,74 @@ FakeTransport::FakeTransport() : head_(0), count_(0), lastSentLength_(0), receiv
     lastSent_[0] = '\0';
 }
 
-bool FakeTransport::QueueResponse(const DiscoverResponse& response, const Endpoint& sender) {
-    if (count_ >= 128) return false;
+bool FakeTransport::QueueResponse(const DiscoverResponse& response, const Endpoint& sender)
+{
+    if (count_ >= 128)
+        return false;
     Item& item = items_[(head_ + count_) % 128];
-    int n = SerializeDiscoverResponse(response, item.data, sizeof(item.data)); if (n < 0) return false;
-    item.length = n; item.sender = sender; ++count_; return true;
+    int n = SerializeDiscoverResponse(response, item.data, sizeof(item.data)); 
+    if (n < 0)
+        return false;
+
+    item.length = n; 
+    item.sender = sender;
+    ++count_;
+
+    return true;
 }
 
-void FakeTransport::SetReceiveError(bool enabled) { receiveError_ = enabled; }
-
-int FakeTransport::SendTo(const Endpoint&, const char* data, int len) {
-    if (!data || len<0 || len>MAX_DATAGRAM) return -1;
-    memcpy(lastSent_, data, static_cast<size_t>(len)); lastSent_[len] = '\0'; lastSentLength_ = len; return len;
+void FakeTransport::SetReceiveError(bool enabled) 
+{ 
+    receiveError_ = enabled; 
 }
 
-int FakeTransport::ReceiveFrom(char* buf, int capacity, Endpoint* from, unsigned) {
-    if (receiveError_) return -1;
-    if (!buf || capacity <= 0 || !from) return -1;
-    if (count_ == 0) return 0;
-    Item& item = items_[head_]; if (item.length > capacity) return -1;
-    memcpy(buf, item.data, static_cast<size_t>(item.length)); *from = item.sender;
-    int n = item.length; head_ = (head_ + 1) % 128; --count_; return n;
+int FakeTransport::SendTo(const Endpoint&, const char* data, int len) 
+{
+    if (!data || len<0 || len>MAX_DATAGRAM)
+        return -1;
+
+    memcpy(lastSent_, data, static_cast<size_t>(len)); 
+    lastSent_[len] = '\0'; 
+    lastSentLength_ = len; 
+
+    return len;
 }
 
-const char* FakeTransport::LastSentData() const { return lastSent_; }
-int FakeTransport::LastSentLength() const { return lastSentLength_; }
-int FakeTransport::QueuedCount() const { return count_; }
+int FakeTransport::ReceiveFrom(char* buf, int capacity, Endpoint* from, unsigned) 
+{
+    if (receiveError_)
+        return -1;
+
+    if (!buf || capacity <= 0 || !from) 
+        return -1;
+
+    if (count_ == 0)
+        return 0;
+
+    Item& item = items_[head_];
+
+    if (item.length > capacity)
+        return -1;
+
+    memcpy(buf, item.data, static_cast<size_t>(item.length)); 
+    *from = item.sender;
+    int n = item.length;
+    head_ = (head_ + 1) % 128; --count_;
+
+    return n;
+}
+
+const char* FakeTransport::LastSentData() const 
+{
+    return lastSent_; 
+}
+
+int FakeTransport::LastSentLength() const 
+{ 
+    return lastSentLength_;
+}
+
+int FakeTransport::QueuedCount() const 
+{ 
+    return count_; 
+}

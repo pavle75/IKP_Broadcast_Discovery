@@ -4,18 +4,38 @@
 
 static int passed = 0, failed = 0;
 
-static void Check(bool ok, const char* name) { if (ok) { ++passed; printf("[PASS] %s\n", name); } else { ++failed; printf("[FAIL] %s\n", name); } }
+static void Check(bool ok, const char* name) 
+{
+    if (ok) 
+    { 
+        ++passed;
+        printf("[PASS] %s\n", name);
+    } 
+    else 
+    { 
+        ++failed;
+        printf("[FAIL] %s\n", name);
+    }
+}
 
-int RunProtocolTests() {
+int RunProtocolTests() 
+{
     char buffer[MAX_DATAGRAM + 1];
-    DiscoverRequest request = {}; strcpy_s(request.service, "WeatherService"); request.requestId = 1024;
+    DiscoverRequest request = {}; 
+    strcpy_s(request.service, "WeatherService"); 
+    request.requestId = 1024;
     int n = SerializeDiscoverRequest(request, buffer, sizeof(buffer));
     Check(n > 0, "Serialize request");
     
-    DiscoverRequest parsed = {}; Check(ParseDiscoverRequest(buffer, n, &parsed) == ParseStatus::Ok, "Parse valid request");
+    DiscoverRequest parsed = {}; 
+    Check(ParseDiscoverRequest(buffer, n, &parsed) == ParseStatus::Ok, "Parse valid request");
     Check(parsed.requestId == 1024 && strcmp(parsed.service, "WeatherService") == 0, "Request fields round trip");
     
-    DiscoverResponse response = {}; strcpy_s(response.service, "WeatherService"); strcpy_s(response.host, "192.168.1.15"); response.port = 5001; response.requestId = 1024;
+    DiscoverResponse response = {};
+    strcpy_s(response.service, "WeatherService"); 
+    strcpy_s(response.host, "192.168.1.15"); 
+    response.port = 5001;
+    response.requestId = 1024;
     n = SerializeDiscoverResponse(response, buffer, sizeof(buffer)); 
     Check(n > 0, "Serialize response");
 
