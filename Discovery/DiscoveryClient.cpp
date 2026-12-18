@@ -8,26 +8,31 @@
 #include <stdio.h>
 #include <string.h>
 
-DiscoveryClient::DiscoveryClient() : discoveryPort_(9000), requestIdState_(1), selector_(1) {
+DiscoveryClient::DiscoveryClient() : discoveryPort_(9000), requestIdState_(1), selector_(1) 
+{
     strcpy_s(broadcastAddress_, "255.255.255.255"); 
 }
 
-void DiscoveryClient::SetBroadcastAddress(const char* address) {
+void DiscoveryClient::SetBroadcastAddress(const char* address) 
+{
     if (address && strlen(address) < sizeof(broadcastAddress_)) 
         strcpy_s(broadcastAddress_, address); 
 }
 
-void DiscoveryClient::SetDiscoveryPort(unsigned short port) {
+void DiscoveryClient::SetDiscoveryPort(unsigned short port) 
+{
     if (port) 
         discoveryPort_ = port; 
 }
 
-void DiscoveryClient::SetRequestIdSeed(unsigned int seed) {
+void DiscoveryClient::SetRequestIdSeed(unsigned int seed) 
+{
     requestIdState_ = seed ? seed : 1;
     selector_.SetSeed(seed);
 }
 
-unsigned int DiscoveryClient::NextRequestId() {
+unsigned int DiscoveryClient::NextRequestId()
+{
     requestIdState_ = requestIdState_ * 1664525u + 1013904223u;
     return requestIdState_;
 }
@@ -40,6 +45,7 @@ DiscoveryResult DiscoveryClient::Discover(IDatagramTransport* transport, const c
         return result;
     DiscoverRequest request = {}; strcpy_s(request.service, serviceName); request.requestId = NextRequestId();
     char outgoing[MAX_DATAGRAM + 1]; int outgoingLength = SerializeDiscoverRequest(request, outgoing, sizeof(outgoing));
+
     if (outgoingLength < 0) 
     { 
         result.code = DiscoveryResultCode::SerializationFailed; return result; 
@@ -69,19 +75,41 @@ DiscoveryResult DiscoveryClient::Discover(IDatagramTransport* transport, const c
     while (true) 
     {
         ULONGLONG now = GetTickCount64();
-        if (now >= deadline) break;
+        if (now >= deadline) 
+            break;
+
         unsigned remaining = static_cast<unsigned>(deadline - now);
-        char incoming[MAX_DATAGRAM + 1]; Endpoint sender = {};
+        char incoming[MAX_DATAGRAM + 1];
+        Endpoint sender = {};
         int received = transport->ReceiveFrom(incoming, MAX_DATAGRAM, &sender, remaining);
-        if (received == 0) break;
-        if (received < 0) { receiveError = true; break; }
-        if (received > MAX_DATAGRAM) { LogWarn("Ignored oversized discovery response"); continue; }
+        if (received == 0)
+            break;
+
+        if (received < 0) 
+        {
+            receiveError = true;
+            break;
+        }
+
+        if (received > MAX_DATAGRAM) 
+        { 
+            LogWarn("Ignored oversized discovery response"); 
+            continue; 
+        }
+
         DiscoverResponse response = {};
         ParseStatus status = ParseDiscoverResponse(incoming, received, &response);
-        if (status != ParseStatus::Ok) { LogWarn("Ignored invalid discovery response"); continue; }
-        if (collector.Add(response)) {
+        if (status != ParseStatus::Ok) 
+        {
+            LogWarn("Ignored invalid discovery response");
+            continue;
+        }
+
+        if (collector.Add(response))
+        {
             LogInfo("Received instance %s:%u", response.host, static_cast<unsigned>(response.port));
-            if (policy == SelectionPolicy::FirstResponse && !collectAll) break;
+            if (policy == SelectionPolicy::FirstResponse && !collectAll) 
+                break;
         }
     }
     result.instanceCount = collector.Count();
