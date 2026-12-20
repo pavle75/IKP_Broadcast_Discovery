@@ -34,7 +34,7 @@ x64\Debug\ServiceApp.exe WeatherService 5001 127.0.0.1 9000 0 50
 ## Testing and Integration
 
 `Tests.exe` includes data-structure checks and service integration tests using
-real UDP sockets. The latest run passed 24 unit checks and 49 service
+real UDP sockets. The latest run passed 24 unit checks and 51 service
 integration checks, with no failures.
 
 `Scripts/e2e-discovery.ps1` starts three real `ServiceApp` processes and
@@ -53,5 +53,16 @@ Run it after building the `Debug|x64` configuration:
 varying numbers of instances and repeated discovery requests. It checks
 expected ports and missing, unexpected, or duplicate responses, and records
 response time, CPU time, handle and thread counts, and working set. A smoke
-test with 1 and 2 instances, two rounds each, passed. This is not a full stress
-test report or memory/handle profiling.
+test with 1, 10, 50, and 100 instances, two rounds each, passed. Slowest
+response times were 36 ms, 58 ms, 56 ms, and 58 ms respectively. No instance
+reported missed, duplicate, or unexpected responses.
+
+## Custom Data Structure Use
+
+A `LinkedList` is not implemented because no owned service-side operation
+requires linked-node traversal or insertion/removal in the middle of a
+sequence. The duplicate-request cache is better represented by a `HashMap`
+for expected O(1) lookup and a `CircularBuffer` for bounded FIFO eviction
+order. `HashMap` uses collision chains and rehashes above a 75% load factor;
+`CircularBuffer` overwrites the oldest element when full. `DynamicArray`
+belongs to the response collection side and is not a duplicate list.

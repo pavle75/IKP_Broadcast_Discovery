@@ -324,7 +324,7 @@ $results | Format-Table Instances, Running, MinAnswered, Duplicates, InvalidRepl
     ThreadsAfter, CpuSecondsDelta, Clean -AutoSize
 
 if ($CsvPath -ne '') {
-    $results | Export-Csv -Path $CsvPath -NoTypeInformation
+    $results | Export-Csv -Path $CsvPath
     Write-Host "Saved $CsvPath"
 }
 

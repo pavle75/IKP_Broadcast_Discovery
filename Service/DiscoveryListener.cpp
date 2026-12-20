@@ -3,6 +3,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -72,6 +73,19 @@ bool DiscoveryListener::Start() {
 		return false;
 	}
 
+	duplicateRequests_.Clear();
+	requestOrder_.Clear();
+	if (!duplicateRequests_.Initialize(16) ||
+		!requestOrder_.Initialize(
+			DISCOVERY_CACHE_CAPACITY,
+			DISCOVERY_CACHE_KEY_SIZE)) {
+		duplicateRequests_.Clear();
+		requestOrder_.Clear();
+		cacheInitialized_ = false;
+		return false;
+	}
+	cacheInitialized_ = true;
+
 	if (!socket_.OpenService(discoveryPort_)) {
 		return false;
 	}
@@ -120,6 +134,9 @@ void DiscoveryListener::Stop() {
 	}
 
 	socket_.Close();
+	duplicateRequests_.Clear();
+	requestOrder_.Clear();
+	cacheInitialized_ = false;
 	running_ = false;
 }
 
@@ -146,6 +163,7 @@ DWORD WINAPI DiscoveryListener::ThreadEntry(void* parameter) {
 
 void DiscoveryListener::Run() {
 	char buffer[MAX_DATAGRAM + 1];
+	int consecutiveReceiveErrors = 0;
 
 	while (stopEvent_ != 0) {
 		const DWORD stopResult =
@@ -167,9 +185,24 @@ void DiscoveryListener::Run() {
 		}
 
 		if (received < 0) {
-			printf("ReceiveFrom failed\n");
+			const int error = WSAGetLastError();
+			if (error == WSAEMSGSIZE) {
+				printf("Ignored oversized datagram\n");
+				consecutiveReceiveErrors = 0;
+				continue;
+			}
+
+			++consecutiveReceiveErrors;
+			printf("ReceiveFrom failed: %d\n", error);
+			Sleep(10);
+			if (consecutiveReceiveErrors >= 5) {
+				printf("Stopping listener after repeated receive failures\n");
+				break;
+			}
 			continue;
 		}
+
+		consecutiveReceiveErrors = 0;
 
 		if (received > MAX_DATAGRAM) {
 			printf("Ignored oversized datagram: %d bytes\n", received);
@@ -207,7 +240,12 @@ void DiscoveryListener::Run() {
 
 		unsigned jitter = minJitterMs_;
 		if (jitterRange > 0) {
-			jitter += NextRandom() % (jitterRange + 1);
+			if (jitterRange == UINT_MAX) {
+				jitter = NextRandom();
+			}
+			else {
+				jitter += NextRandom() % (jitterRange + 1);
+			}
 		}
 
 		if (!WaitForJitter(jitter)) {
@@ -338,8 +376,12 @@ bool DiscoveryListener::RememberRequest(
 		}
 	}
 
-	if (!duplicateRequests_.Insert(key, reinterpret_cast<void*>(1)) ||
-		!requestOrder_.Push(key)) {
+	if (!duplicateRequests_.Insert(key, reinterpret_cast<void*>(1))) {
+		return false;
+	}
+
+	if (!requestOrder_.Push(key)) {
+		duplicateRequests_.Remove(key);
 		return false;
 	}
 

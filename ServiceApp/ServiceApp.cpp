@@ -39,7 +39,7 @@ namespace {
 
 		char* end = 0;
 		const unsigned long value = strtoul(text, &end, 10);
-		if (*end != '\0' || value > 1000) {
+			if (*end != '\0' || value > 60000) {
 			return fallback;
 		}
 
@@ -118,16 +118,33 @@ int main(int argc, char** argv) {
 	cleanupDone = CreateEventA(0, TRUE, FALSE, 0);
 	if (shutdownRequested == 0 || cleanupDone == 0) {
 		printf("CreateEvent failed: %lu\n", GetLastError());
+		if (shutdownRequested != 0) {
+			CloseHandle(shutdownRequested);
+			shutdownRequested = 0;
+		}
+		if (cleanupDone != 0) {
+			CloseHandle(cleanupDone);
+			cleanupDone = 0;
+		}
 		return 1;
 	}
 
 	if (!SetConsoleCtrlHandler(ConsoleHandler, TRUE)) {
 		printf("SetConsoleCtrlHandler failed: %lu\n", GetLastError());
+		CloseHandle(shutdownRequested);
+		CloseHandle(cleanupDone);
+		shutdownRequested = 0;
+		cleanupDone = 0;
 		return 1;
 	}
 
 	WinsockManager winsock;
 	if (!winsock.IsInitialized()) {
+		SetConsoleCtrlHandler(0, FALSE);
+		CloseHandle(shutdownRequested);
+		CloseHandle(cleanupDone);
+		shutdownRequested = 0;
+		cleanupDone = 0;
 		return 1;
 	}
 
@@ -136,6 +153,11 @@ int main(int argc, char** argv) {
 			argv[1],
 			advertisedHost,
 			servicePort)) {
+		SetConsoleCtrlHandler(0, FALSE);
+		CloseHandle(shutdownRequested);
+		CloseHandle(cleanupDone);
+		shutdownRequested = 0;
+		cleanupDone = 0;
 		return 1;
 	}
 
@@ -145,10 +167,20 @@ int main(int argc, char** argv) {
 			discoveryPort,
 			minJitterMs,
 			maxJitterMs)) {
+		SetConsoleCtrlHandler(0, FALSE);
+		CloseHandle(shutdownRequested);
+		CloseHandle(cleanupDone);
+		shutdownRequested = 0;
+		cleanupDone = 0;
 		return 1;
 	}
 
 	if (!listener.Start()) {
+		SetConsoleCtrlHandler(0, FALSE);
+		CloseHandle(shutdownRequested);
+		CloseHandle(cleanupDone);
+		shutdownRequested = 0;
+		cleanupDone = 0;
 		return 1;
 	}
 
@@ -183,5 +215,10 @@ int main(int argc, char** argv) {
 	printf("[INFO] Service %s stopped\n", argv[1]);
 
 	SetEvent(cleanupDone);
+	SetConsoleCtrlHandler(0, FALSE);
+	CloseHandle(shutdownRequested);
+	CloseHandle(cleanupDone);
+	shutdownRequested = 0;
+	cleanupDone = 0;
 	return stoppedByUser ? 0 : 1;
 }

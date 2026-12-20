@@ -256,9 +256,14 @@ namespace {
 			"malformed: wrong message type sent");
 		Check(SendRaw(client, server, "DISCOVER|service=WeatherService"),
 			"malformed: missing requestId sent");
+		char oversized[600];
+		memset(oversized, 'A', sizeof(oversized) - 1);
+		oversized[sizeof(oversized) - 1] = '\0';
+		Check(SendRaw(client, server, oversized),
+			"malformed: oversized datagram sent");
 
 		Check(Receive(client, reply, sizeof(reply), SILENCE_TIMEOUT_MS, 0) == 0,
-			"no response to garbage, bad name, wrong type or missing field");
+			"no response to garbage, bad name, wrong type, missing field or oversized datagram");
 
 		Check(RoundTrip(client, server, "WeatherService", 3,
 				reply, sizeof(reply)),
@@ -388,6 +393,9 @@ namespace {
 			Check(RoundTrip(client, server, "WeatherService", 32,
 					reply, sizeof(reply)),
 				"restart: answers after Stop + Start");
+			Check(RoundTrip(client, server, "WeatherService", 31,
+					reply, sizeof(reply)),
+				"restart: duplicate cache is cleared after Stop");
 		}
 
 		// The previous instance is destroyed; a new one must be able to
