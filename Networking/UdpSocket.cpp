@@ -231,49 +231,53 @@ int UdpSocket::ReceiveFrom(
 		return -1;
 	}
 
-	fd_set readSet;
-	FD_ZERO(&readSet);
-	FD_SET(socket_, &readSet);
+	const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+	bool firstPoll = true;
+	for (;;) {
+		const ULONGLONG now = GetTickCount64();
+		if (!firstPoll && now >= deadline) {
+			return 0;
+		}
+		firstPoll = false;
+		const unsigned remaining = now < deadline
+			? static_cast<unsigned>(deadline - now) : 0;
 
-	timeval timeout;
-	timeout.tv_sec = static_cast<long>(timeoutMs / 1000);
-	timeout.tv_usec = static_cast<long>((timeoutMs % 1000) * 1000);
+		fd_set readSet;
+		FD_ZERO(&readSet);
+		FD_SET(socket_, &readSet);
+		timeval timeout;
+		timeout.tv_sec = static_cast<long>(remaining / 1000);
+		timeout.tv_usec = static_cast<long>((remaining % 1000) * 1000);
 
-	const int selectResult = select(
-		0,
-		&readSet,
-		0,
-		0,
-		&timeout);
+		const int selectResult = select(0, &readSet, 0, 0, &timeout);
+		if (selectResult == 0) {
+			return 0;
+		}
+		if (selectResult == SOCKET_ERROR) {
+			printf("select failed: %d\n", WSAGetLastError());
+			return -1;
+		}
 
-	if (selectResult == 0) {
-		return 0;
+		sockaddr_in sourceAddress;
+		int sourceLength = sizeof(sourceAddress);
+		const int received = recvfrom(
+			socket_, buffer, capacity, 0,
+			reinterpret_cast<sockaddr*>(&sourceAddress), &sourceLength);
+		if (received == SOCKET_ERROR) {
+			const int error = WSAGetLastError();
+			if (error == WSAEMSGSIZE) {
+				printf("Ignored oversized UDP datagram\n");
+				continue;
+			}
+			printf("recvfrom failed: %d\n", error);
+			return -1;
+		}
+		if (received == 0) {
+			continue;
+		}
+		if (!ConvertAddressToEndpoint(sourceAddress, from)) {
+			return -1;
+		}
+		return received;
 	}
-
-	if (selectResult == SOCKET_ERROR) {
-		printf("select failed: %d\n", WSAGetLastError());
-		return -1;
-	}
-
-	sockaddr_in sourceAddress;
-	int sourceLength = sizeof(sourceAddress);
-
-	const int received = recvfrom(
-		socket_,
-		buffer,
-		capacity,
-		0,
-		reinterpret_cast<sockaddr*>(&sourceAddress),
-		&sourceLength);
-
-	if (received == SOCKET_ERROR) {
-		printf("recvfrom failed: %d\n", WSAGetLastError());
-		return -1;
-	}
-
-	if (!ConvertAddressToEndpoint(sourceAddress, from)) {
-		return -1;
-	}
-
-	return received;
 }

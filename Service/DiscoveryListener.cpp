@@ -186,12 +186,6 @@ void DiscoveryListener::Run() {
 
 		if (received < 0) {
 			const int error = WSAGetLastError();
-			if (error == WSAEMSGSIZE) {
-				printf("Ignored oversized datagram\n");
-				consecutiveReceiveErrors = 0;
-				continue;
-			}
-
 			++consecutiveReceiveErrors;
 			printf("ReceiveFrom failed: %d\n", error);
 			Sleep(10);
