@@ -4,8 +4,9 @@
 
 .DESCRIPTION
   Starts two instances of one service and one differently named service on
-  discovery UDP port 9000, then verifies discovery results using ClientApp.
-  Also verifies that a missing service returns the expected no-instances code.
+  discovery UDP port 9000, then verifies discovery, process interruption,
+  restart, and no-instance behavior using ClientApp. Services receive
+  CTRL_BREAK and must exit successfully; forced cleanup is a failure.
   Only child processes started by this script are stopped during cleanup.
 
 .EXAMPLE
@@ -63,6 +64,7 @@ if (-not (Test-Path -LiteralPath $ServicePath)) {
 }
 $ClientPath = (Resolve-Path -LiteralPath $ClientPath).Path
 $ServicePath = (Resolve-Path -LiteralPath $ServicePath).Path
+. (Join-Path $PSScriptRoot 'service-process.ps1')
 
 function Start-ServiceProcess {
     param(
@@ -70,14 +72,14 @@ function Start-ServiceProcess {
         [int]$Port
     )
 
-    return Start-Process -FilePath $ServicePath -ArgumentList @(
+    return Start-DiscoveryServiceProcess -Executable $ServicePath -Arguments @(
         $Name,
         [string]$Port,
         $AdvertisedHost,
         [string]$DiscoveryPort,
         [string]$MinJitterMs,
         [string]$MaxJitterMs
-    ) -WindowStyle Hidden -PassThru
+    )
 }
 
 function Invoke-Client {
@@ -122,6 +124,8 @@ function Assert-Endpoints {
 }
 
 $processes = @()
+$activeClient = $null
+$clientOutputPath = $null
 try {
     Write-Host "Starting three service processes on discovery UDP port $DiscoveryPort..."
     $processes += Start-ServiceProcess -Name $ServiceName -Port $BasePort
@@ -157,21 +161,61 @@ try {
         throw "No-instance timeout check failed. Expected exit code 4 and no responses; got exit code $($missingResult.ExitCode)."
     }
     Write-Host '[PASS] returns no instances for an unknown service'
+
+    $clientOutputPath = [IO.Path]::GetTempFileName()
+    $activeClient = Start-Process -FilePath $ClientPath -ArgumentList @(
+        $ServiceName, 'random', [string]$TimeoutMs
+    ) -RedirectStandardOutput $clientOutputPath -WindowStyle Hidden -PassThru
+    [void]$activeClient.Handle
+    $duringDiscoveryWaitMs = [Math]::Max(1, [Math]::Min(250, [int]($TimeoutMs / 4)))
+    Start-Sleep -Milliseconds $duringDiscoveryWaitMs
+    $activeClient.Refresh()
+    if ($activeClient.HasExited) { throw 'Client exited before the shutdown-during-discovery check.' }
+    if (-not (Stop-DiscoveryServiceProcesses -Processes @($processes[0]))) {
+        throw 'Service did not shut down gracefully during discovery.'
+    }
+    if (-not $activeClient.WaitForExit($TimeoutMs + 5000)) {
+        throw 'Client did not finish after a service stopped during discovery.'
+    }
+    $activeClient.Refresh()
+    if ($activeClient.ExitCode -ne 0) {
+        Get-Content -LiteralPath $clientOutputPath | Write-Host
+        throw "Client failed after a service stopped during discovery: $($activeClient.ExitCode)."
+    }
+    Write-Host '[PASS] client finishes when one service shuts down gracefully during discovery'
+
+    $remainingResult = Invoke-Client -Name $ServiceName
+    Assert-Endpoints -TestName 'discovers remaining instance after stop' -Result $remainingResult `
+        -Expected @("$AdvertisedHost`:$($BasePort + 1)")
+    $processes += Start-ServiceProcess -Name $ServiceName -Port $BasePort
+    Start-Sleep -Milliseconds $StartupWaitMs
+    $restartResult = Invoke-Client -Name $ServiceName
+    Assert-Endpoints -TestName 'rediscovers the restarted instance' -Result $restartResult `
+        -Expected @("$AdvertisedHost`:$BasePort", "$AdvertisedHost`:$($BasePort + 1)")
+
+    if (-not (Stop-DiscoveryServiceProcesses -Processes $processes)) {
+        throw 'One or more services failed to shut down gracefully.'
+    }
+    Write-Host '[PASS] all service processes exited gracefully'
+    $noProcessesResult = Invoke-Client -Name $ServiceName
+    if ($noProcessesResult.ExitCode -ne 4 -or $noProcessesResult.Endpoints.Count -ne 0) {
+        throw 'Expected no instances after stopping all test service processes.'
+    }
+    Write-Host '[PASS] no instances after all test services stop'
     Write-Host 'End-to-end discovery checks passed.'
 }
 finally {
-    foreach ($process in $processes) {
-        try {
-            $process.Refresh()
-            if (-not $process.HasExited) {
-                Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-            }
-        }
-        catch {
-            # The process may have exited between Refresh and cleanup.
+    if ($null -ne $activeClient) {
+        $activeClient.Refresh()
+        if (-not $activeClient.HasExited) {
+            Stop-Process -Id $activeClient.Id -Force -ErrorAction SilentlyContinue
+            [void]$activeClient.WaitForExit(5000)
         }
     }
-    foreach ($process in $processes) {
-        try { [void]$process.WaitForExit(2000) } catch { }
+    if ($null -ne $clientOutputPath) {
+        Remove-Item -LiteralPath $clientOutputPath -ErrorAction SilentlyContinue
+    }
+    if (-not (Stop-DiscoveryServiceProcesses -Processes $processes)) {
+        throw 'Service cleanup was not graceful.'
     }
 }

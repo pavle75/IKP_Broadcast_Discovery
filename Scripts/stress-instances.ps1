@@ -9,8 +9,8 @@
     2. sends -Rounds discovery broadcasts from a raw UDP socket and counts
        how many distinct instances answered each one,
     3. samples handle count, thread count and working set of the instances
-       before and after the rounds (leak check),
-    4. stops every instance again.
+       before and after the rounds (not a proof of leak freedom),
+    4. signals every instance to stop and checks its exit code.
 
   A round is "clean" when every running instance answered exactly once.
   The script exits with code 1 if any round lost or duplicated a response.
@@ -37,10 +37,12 @@ param(
     [int]$CollectMs = 1500,
     [string]$AdvertisedHost = '127.0.0.1',
     [string]$BroadcastAddress = '255.255.255.255',
-    [string]$CsvPath = ''
+    [string]$CsvPath = '',
+    [string]$RoundCsvPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'service-process.ps1')
 
 # `powershell -File script.ps1 -Counts 1,10` passes "1,10" as one string (and
 # PowerShell would read it as the number 110), so the list is split here.
@@ -94,48 +96,27 @@ if ($BasePort + $maxCount - 1 -gt 65535) {
 }
 
 $script:nextRequestId = [uint32](Get-Random -Minimum 1000 -Maximum 1000000)
+$script:startedProcesses = @()
 $responsePattern = '^DISCOVER_RESPONSE\|service=([^|]+)\|host=([^|]+)\|port=(\d+)\|requestId=(\d+)$'
 
 function Start-Instances {
     param([int]$Count)
-
-    # Start-Process rejects empty strings; '""' reaches ServiceApp as an empty
-    # argument, which means "resolve the host from the route to the requester".
-    $hostArg = $AdvertisedHost
-    if ($hostArg -eq '') { $hostArg = '""' }
 
     $started = @()
     for ($i = 0; $i -lt $Count; $i++) {
         $procArgs = [string[]]@(
             $ServiceName,
             [string]($BasePort + $i),
-            $hostArg,
+            $AdvertisedHost,
             [string]$DiscoveryPort,
             [string]$MinJitterMs,
             [string]$MaxJitterMs
         )
-        $started += Start-Process -FilePath $ExePath -ArgumentList $procArgs `
-            -WindowStyle Hidden -PassThru
+        $process = Start-DiscoveryServiceProcess -Executable $ExePath -Arguments $procArgs
+        $started += $process
+        $script:startedProcesses += $process
     }
     return ,$started
-}
-
-function Stop-Instances {
-    param($Processes)
-
-    foreach ($p in $Processes) {
-        try {
-            if (-not $p.HasExited) {
-                Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-            }
-        }
-        catch {
-            # Already gone.
-        }
-    }
-    foreach ($p in $Processes) {
-        try { [void]$p.WaitForExit(2000) } catch { }
-    }
 }
 
 function Get-ResourceSample {
@@ -185,6 +166,7 @@ function Invoke-Round {
     $datagrams = 0
     $invalid = 0
     $lastMs = 0
+    $completionMs = $null
 
     $clock = [Diagnostics.Stopwatch]::StartNew()
     [void]$Udp.Send($payload, $payload.Length, $target)
@@ -215,6 +197,9 @@ function Invoke-Round {
         $datagrams++
         [void]$ports.Add([int]$match.Groups[3].Value)
         $lastMs = [int]$clock.ElapsedMilliseconds
+        if ($null -eq $completionMs -and $expectedPorts.IsSubsetOf($ports)) {
+            $completionMs = $lastMs
+        }
     }
 
     return [pscustomobject]@{
@@ -222,12 +207,14 @@ function Invoke-Round {
         Datagrams = $datagrams
         Invalid   = $invalid
         LastMs    = $lastMs
+        CompletionMs = $completionMs
         Missing   = @($expectedPorts | Where-Object { -not $ports.Contains($_) })
         Unexpected = @($ports | Where-Object { -not $expectedPorts.Contains($_) })
     }
 }
 
 $results = @()
+$allRounds = @()
 $anyProblem = $false
 
 foreach ($count in $countList) {
@@ -235,17 +222,18 @@ foreach ($count in $countList) {
     Write-Host "=== $count instance(s) of $ServiceName (discovery port $DiscoveryPort) ==="
 
     $processes = @()
+    $script:startedProcesses = @()
     $udp = $null
+    $result = $null
     try {
         $processes = Start-Instances -Count $count
 
-        # Give every instance time to bind before the first broadcast.
-        Start-Sleep -Milliseconds (1000 + 20 * $count)
-
+        Wait-DiscoveryServicesReady -Processes $processes -ServiceName $ServiceName `
+            -BasePort $BasePort -DiscoveryPort $DiscoveryPort -BroadcastAddress $BroadcastAddress
         $before = Get-ResourceSample -Processes $processes
         $expected = $before.Alive
         if ($expected -ne $count) {
-            Write-Warning "Only $expected of $count instances are running; the rest exited early."
+            throw "Only $expected of $count instances are running; the rest exited early."
         }
 
         $udp = New-Object Net.Sockets.UdpClient
@@ -257,6 +245,18 @@ foreach ($count in $countList) {
             $script:nextRequestId++
             $round = Invoke-Round -Udp $udp -RequestId $script:nextRequestId -ExpectedCount $count
             $roundResults += $round
+            $allRounds += [pscustomobject]@{
+                Instances = $count
+                Round = $r
+                RequestId = $script:nextRequestId
+                Distinct = $round.Distinct
+                Datagrams = $round.Datagrams
+                Invalid = $round.Invalid
+                Missing = ($round.Missing -join ';')
+                Unexpected = ($round.Unexpected -join ';')
+                LastDatagramMs = $round.LastMs
+                CompletionMs = $round.CompletionMs
+            }
 
             $status = 'ok'
             if ($round.Distinct -lt $expected) { $status = 'LOST' }
@@ -287,9 +287,9 @@ foreach ($count in $countList) {
         Write-Host ("  resources: handles {0} -> {1}, threads {2} -> {3}, working set {4:N0} -> {5:N0} KB, CPU {6:N2} s" -f `
             $before.Handles, $after.Handles, $before.Threads, $after.Threads,
             ($before.WorkingSet / 1KB), ($after.WorkingSet / 1KB), $cpuDeltaSeconds)
-        Write-Host ("  result: {0}" -f $(if ($clean) { 'CLEAN' } else { 'PROBLEM' }))
+        Write-Host ("  response result: {0}" -f $(if ($clean) { 'CLEAN' } else { 'PROBLEM' }))
 
-        $results += [pscustomobject]@{
+        $result = [pscustomobject]@{
             Instances       = $count
             Running         = $expected
             Rounds          = $Rounds
@@ -308,12 +308,20 @@ foreach ($count in $countList) {
             CpuSecondsBefore = [Math]::Round($before.CpuSeconds, 2)
             CpuSecondsAfter  = [Math]::Round($after.CpuSeconds, 2)
             CpuSecondsDelta  = [Math]::Round($cpuDeltaSeconds, 2)
+            ShutdownClean   = $false
             Clean           = $clean
         }
+        $results += $result
     }
     finally {
         if ($udp -ne $null) { $udp.Close() }
-        Stop-Instances -Processes $processes
+        $shutdownClean = Stop-DiscoveryServiceProcesses -Processes $script:startedProcesses
+        if ($null -ne $result) {
+            $result.ShutdownClean = $shutdownClean
+            if (-not $shutdownClean) { $result.Clean = $false }
+        }
+        Write-Host ("  graceful shutdown: {0}" -f $(if ($shutdownClean) { 'OK' } else { 'FAILED' }))
+        if (-not $shutdownClean) { $anyProblem = $true }
     }
 }
 
@@ -321,15 +329,19 @@ Write-Host ""
 Write-Host "=== Summary ==="
 $results | Format-Table Instances, Running, MinAnswered, Duplicates, InvalidReplies, SlowestReplyMs,
     MissingReplies, UnexpectedReplies, HandlesBefore, HandlesAfter, ThreadsBefore,
-    ThreadsAfter, CpuSecondsDelta, Clean -AutoSize
+    ThreadsAfter, CpuSecondsDelta, ShutdownClean, Clean -AutoSize
 
 if ($CsvPath -ne '') {
     $results | Export-Csv -Path $CsvPath
     Write-Host "Saved $CsvPath"
 }
+if ($RoundCsvPath -ne '') {
+    $allRounds | Export-Csv -Path $RoundCsvPath
+    Write-Host "Saved $RoundCsvPath"
+}
 
 if ($anyProblem) {
-    Write-Host "At least one run lost, duplicated or corrupted responses." -ForegroundColor Red
+    Write-Host "At least one run had response or shutdown failures." -ForegroundColor Red
     exit 1
 }
 
