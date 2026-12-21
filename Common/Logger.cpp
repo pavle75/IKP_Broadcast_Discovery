@@ -1,6 +1,7 @@
 #include "Logger.h"
 #include <stdio.h>
 #include <stdarg.h>
+#include <string.h>
 
 namespace 
 { 
@@ -14,7 +15,7 @@ void SetQuietMode(bool quiet)
 
 static void WriteLog(const char* level, const char* format, va_list args) 
 {
-    if (g_quiet || !format) 
+    if (!format || (g_quiet && strcmp(level, "INFO") == 0))
         return;
     printf("[%s] ", level);
     vprintf(format, args);

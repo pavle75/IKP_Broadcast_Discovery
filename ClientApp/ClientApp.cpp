@@ -8,9 +8,9 @@
 #include <stdlib.h>
 
 int main(int argc, char* argv[]) {
-    if (argc < 2 || argc > 4) 
+    if (argc < 2 || argc > 5)
     {
-        printf("Usage: ClientApp <service-name> [first|random] [timeout-ms]\n");
+        printf("Usage: ClientApp <service-name> [first|random] [timeout-ms] [--quiet]\n");
         return 1;
     }
 
@@ -39,6 +39,14 @@ int main(int argc, char* argv[]) {
             printf("Invalid timeout\n"); 
             return 1; 
         } 
+
+        if (argc == 5) {
+            if (strcmp(argv[4], "--quiet") != 0) {
+                printf("Invalid option: %s\n", argv[4]);
+                return 1;
+            }
+            SetQuietMode(true);
+        }
         timeout = static_cast<unsigned>(parsed); 
     }
 
