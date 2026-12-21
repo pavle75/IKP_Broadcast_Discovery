@@ -71,11 +71,13 @@ with MSBuild. Then run the repeatable end-to-end check:
 
 ```powershell
 .\Scripts\e2e-discovery.ps1
+.\Scripts\e2e-invalid-responses.ps1
+.\Scripts\test-service-process.ps1
 ```
 
-The script starts two instances of the same service and one differently named
-service, verifies their discovery results through `ClientApp`, and checks the
-no-instance timeout case. It stops only the service processes it started.
+The discovery script verifies matching, restart, graceful service shutdown,
+and no-instance timeouts through `ClientApp`. Forced service cleanup is used
+only as a reported failure fallback.
 
 For manual testing, start a service in one terminal:
 
@@ -89,11 +91,14 @@ Start another instance with a different application port, then run the client:
 .\x64\Debug\ClientApp.exe WeatherService random 1500
 ```
 
+Append `--quiet` to suppress informational client logs while retaining warnings
+and errors.
+
 Run the unit and service integration tests with:
 
 ```powershell
 .\x64\Debug\Tests.exe
 ```
 
-For service-side load checks, see
-[stress-instances.ps1](Scripts/stress-instances.ps1).
+For load tests, commands, results, and measurement limitations, see
+[Implementation and Integration](Documentation/Implementacija_i_integracija.md#load-and-resource-measurements).
