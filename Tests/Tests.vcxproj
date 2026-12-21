@@ -147,6 +147,7 @@
     <ClCompile Include="ProtocolTests.cpp" />
     <ClCompile Include="Tests.cpp" />
     <ClCompile Include="ServiceIntegrationTests.cpp" />
+    <ClCompile Include="StressTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

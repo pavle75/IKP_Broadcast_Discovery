@@ -51,6 +51,28 @@ int RunProtocolTests()
     
     const char* badHost = "DISCOVER_RESPONSE|service=A|host=999.1.1.1|port=2|requestId=1";
     Check(ParseDiscoverResponse(badHost, static_cast<int>(strlen(badHost)), &parsedResponse) == ParseStatus::InvalidField, "Reject invalid IPv4 address");
+    const char* invalidRequests[] = {
+        "DISCOVER|requestId=1", "DISCOVER|service=A",
+        "DISCOVER|service=A|requestId=4294967296",
+        "DISCOVER||service=A|requestId=1",
+        "DISCOVER|service=A|requestId=1|"
+    };
+    for (int i = 0; i < 5; ++i)
+        Check(ParseDiscoverRequest(invalidRequests[i], static_cast<int>(strlen(invalidRequests[i])), &parsed) != ParseStatus::Ok,
+            "Reject missing field, overflow or invalid delimiter");
+    const char* invalidResponses[] = {
+        "DISCOVER_RESPONSE|service=A|host=127.0.0.1|port=0|requestId=1",
+        "DISCOVER_RESPONSE|service=A|host=127.0.0.1|port=65536|requestId=1",
+        "DISCOVER_RESPONSE|service=A|host=127.0.0.1|port=x|requestId=1",
+        "DISCOVER_RESPONSE|service=A|host=127.0.0.1|host=127.0.0.2|port=1|requestId=1"
+    };
+    for (int i = 0; i < 4; ++i)
+        Check(ParseDiscoverResponse(invalidResponses[i], static_cast<int>(strlen(invalidResponses[i])), &parsedResponse) != ParseStatus::Ok,
+            "Reject invalid port or duplicate response field");
+    char oversized[MAX_DATAGRAM + 1];
+    memset(oversized, 'x', sizeof(oversized));
+    Check(ParseDiscoverRequest(oversized, sizeof(oversized), &parsed) != ParseStatus::Ok,
+        "Reject oversized request");
     printf("Protocol tests: %d passed, %d failed\n", passed, failed);
     return failed;
 }

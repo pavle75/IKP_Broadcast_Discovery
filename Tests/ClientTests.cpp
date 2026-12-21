@@ -52,6 +52,45 @@ int RunClientTests()
     ClientCheck(strcmp(result.selected.host, "192.168.1.15") == 0 && result.selected.port == 5001,"DiscoveryClient selected endpoint");
     ClientCheck(strncmp(transport.LastSentData(), "DISCOVER|service=WeatherService|requestId=", 42) == 0,"DiscoveryClient broadcasts serialized request");
 
+    FakeTransport filtered;
+    DiscoverResponse wrongId = response;
+    wrongId.requestId++;
+    DiscoverResponse wrongService = response;
+    strcpy_s(wrongService.service, "OtherService");
+    DiscoverResponse second = response;
+    second.port = 5002;
+    const char* malformed = "not a discovery response";
+    ClientCheck(filtered.QueueRaw(malformed, static_cast<int>(strlen(malformed)), sender) &&
+        filtered.QueueResponse(wrongId, sender) &&
+        filtered.QueueResponse(wrongService, sender) &&
+        filtered.QueueResponse(response, sender) &&
+        filtered.QueueResponse(response, sender) &&
+        filtered.QueueResponse(second, sender), "Queue mixed discovery responses");
+    client.SetRequestIdSeed(1);
+    result = client.Discover(&filtered, "WeatherService", 1500, SelectionPolicy::Random, true);
+    ClientCheck(result.code == DiscoveryResultCode::Success && result.instanceCount == 2 &&
+        result.hasSelection && (result.selected.port == 5001 || result.selected.port == 5002),
+        "Client ignores invalid, mismatched and duplicate responses");
+
+    FakeTransport firstOnly;
+    ClientCheck(firstOnly.QueueResponse(response, sender) && firstOnly.QueueResponse(second, sender),
+        "Queue first-selection responses");
+    client.SetRequestIdSeed(1);
+    result = client.Discover(&firstOnly, "WeatherService", 1500, SelectionPolicy::FirstResponse, false);
+    ClientCheck(result.code == DiscoveryResultCode::Success && result.instanceCount == 1 &&
+        result.selected.port == 5001 && firstOnly.QueuedCount() == 1,
+        "First-response policy returns without collecting later responses");
+
+    FakeTransport noResponses;
+    result = client.Discover(&noResponses, "WeatherService", 1500, SelectionPolicy::Random, true);
+    ClientCheck(result.code == DiscoveryResultCode::NoInstancesFound && !result.hasSelection,
+        "Client reports no instances on timeout");
+    FakeTransport receiveFailure;
+    receiveFailure.SetReceiveError(true);
+    result = client.Discover(&receiveFailure, "WeatherService", 1500, SelectionPolicy::Random, true);
+    ClientCheck(result.code == DiscoveryResultCode::ReceiveFailed,
+        "Client reports transport receive failure");
+
     printf("Client tests: %d passed, %d failed\n", clientPassed, clientFailed);
     return clientFailed;
 }

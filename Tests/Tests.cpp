@@ -10,6 +10,9 @@
 // Defined in ServiceIntegrationTests.cpp; returns the number of failed checks.
 int RunServiceIntegrationTests();
 int RunProtocolTests();
+int RunClientTests();
+int RunClientStress(int argc, char** argv);
+int RunRestartStress(int argc, char** argv);
 
 namespace {
 
@@ -72,6 +75,22 @@ namespace {
 		Check(map.Size() == 1,
 			  "HashMap size");
 		map.Clear();
+
+		Check(map.Initialize(16), "HashMap initialize for collisions");
+		Check(map.Insert("a", &first) && map.Insert("q", &second) &&
+			map.Find("a") == &first && map.Find("q") == &second,
+			"HashMap retains colliding keys");
+		Check(map.Insert("a", &second) && map.Size() == 2 &&
+			map.Find("a") == &second, "HashMap replaces duplicate key");
+		char key[16];
+		for (int i = 0; i < 20; ++i) {
+			snprintf(key, sizeof(key), "key%d", i);
+			Check(map.Insert(key, &first), "HashMap insert for rehash");
+		}
+		Check(map.BucketCount() > 16 && map.Find("q") == &second &&
+			map.Find("key19") == &first, "HashMap rehash retains entries");
+		map.Clear();
+		Check(map.Size() == 0 && map.Find("q") == 0, "HashMap clear");
 	}
 
 	void TestServiceInstance() {
@@ -109,26 +128,57 @@ namespace {
 		socket.Close();
 	}
 
+	void TestUdpInvalidDatagrams() {
+		WinsockManager winsock;
+		UdpSocket receiver;
+		UdpSocket sender;
+		if (!winsock.IsInitialized() || !receiver.OpenService(19001) ||
+			!sender.OpenClient()) {
+			Check(false, "UDP invalid datagram test setup");
+			return;
+		}
+		Endpoint destination = {};
+		strcpy_s(destination.host, "127.0.0.1");
+		destination.port = 19001;
+		char oversized[600] = {};
+		Check(sender.SendTo(destination, oversized, sizeof(oversized)) ==
+			sizeof(oversized), "UDP sends oversized datagram");
+		Check(sender.SendTo(destination, "", 0) == 0, "UDP sends empty datagram");
+		Check(sender.SendTo(destination, "valid", 5) == 5, "UDP sends valid datagram");
+		char received[512];
+		Endpoint from = {};
+		const int length = receiver.ReceiveFrom(received, sizeof(received), &from, 1000);
+		Check(length == 5 && memcmp(received, "valid", 5) == 0,
+			"UDP ignores oversized and empty datagrams before valid data");
+	}
+
 }
 
-int main() {
+int main(int argc, char** argv) {
+	if (argc > 1) {
+		if (strcmp(argv[1], "--stress-client") == 0) return RunClientStress(argc, argv);
+		if (strcmp(argv[1], "--stress-restarts") == 0) return RunRestartStress(argc, argv);
+		printf("Unknown test option: %s\n", argv[1]);
+		return 1;
+	}
 	testsFailed += RunProtocolTests();
+	testsFailed += RunClientTests();
 
 	TestCircularBuffer();
 	TestHashMap();
 	TestServiceInstance();
 	TestUdpSocket();
+	TestUdpInvalidDatagrams();
 
 	printf(
-		"\nUnit tests complete: %d passed, %d failed\n",
+		"\nCore unit checks: %d passed; accumulated failures: %d\n",
 		testsPassed,
 		testsFailed);
 
 	testsFailed += RunServiceIntegrationTests();
 
 	printf(
-		"\nTests complete: %d passed, %d failed\n",
-		testsPassed,
+		"\nTest suite complete: %d failed\n",
 		testsFailed);
 
 	return testsFailed == 0 ? 0 : 1;

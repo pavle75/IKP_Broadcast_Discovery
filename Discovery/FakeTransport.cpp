@@ -8,14 +8,21 @@ FakeTransport::FakeTransport() : head_(0), count_(0), lastSentLength_(0), receiv
 
 bool FakeTransport::QueueResponse(const DiscoverResponse& response, const Endpoint& sender)
 {
-    if (count_ >= 128)
-        return false;
-    Item& item = items_[(head_ + count_) % 128];
-    int n = SerializeDiscoverResponse(response, item.data, sizeof(item.data)); 
+    char data[MAX_DATAGRAM + 1];
+    int n = SerializeDiscoverResponse(response, data, sizeof(data));
     if (n < 0)
         return false;
 
-    item.length = n; 
+    return QueueRaw(data, n, sender);
+}
+
+bool FakeTransport::QueueRaw(const char* data, int length, const Endpoint& sender)
+{
+    if (!data || length <= 0 || length > MAX_DATAGRAM || count_ >= 128)
+        return false;
+    Item& item = items_[(head_ + count_) % 128];
+    memcpy(item.data, data, static_cast<size_t>(length));
+    item.length = length;
     item.sender = sender;
     ++count_;
 

@@ -9,6 +9,7 @@ public:
     FakeTransport();
 
     bool QueueResponse(const DiscoverResponse& response, const Endpoint& sender);
+    bool QueueRaw(const char* data, int length, const Endpoint& sender);
     void SetReceiveError(bool enabled);
 
     int SendTo(const Endpoint& to, const char* data, int len) override;
