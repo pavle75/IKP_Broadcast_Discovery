@@ -32,18 +32,22 @@ namespace {
 		return static_cast<unsigned short>(value);
 	}
 
-	unsigned ParseUnsigned(const char* text, unsigned fallback) {
-		if (text == 0 || text[0] == '\0') {
-			return fallback;
+	bool ParseJitter(const char* text, unsigned* result) {
+		if (text == 0 || text[0] == '\0' || result == 0) {
+			return false;
 		}
-
+		for (const char* p = text; *p != '\0'; ++p) {
+			if (*p < '0' || *p > '9') {
+				return false;
+			}
+		}
 		char* end = 0;
 		const unsigned long value = strtoul(text, &end, 10);
-			if (*end != '\0' || value > 60000) {
-			return fallback;
+		if (*end != '\0' || value > 60000) {
+			return false;
 		}
-
-		return static_cast<unsigned>(value);
+		*result = static_cast<unsigned>(value);
+		return true;
 	}
 
 	// Console control events arrive on a separate OS thread, so the handler
@@ -103,12 +107,13 @@ int main(int argc, char** argv) {
 		return 1;
 	}
 
-	const unsigned minJitterMs =
-		argc >= 6 ? ParseUnsigned(argv[5], DEFAULT_MIN_JITTER_MS)
-				  : DEFAULT_MIN_JITTER_MS;
-	const unsigned maxJitterMs =
-		argc >= 7 ? ParseUnsigned(argv[6], DEFAULT_MAX_JITTER_MS)
-				  : DEFAULT_MAX_JITTER_MS;
+	unsigned minJitterMs = DEFAULT_MIN_JITTER_MS;
+	unsigned maxJitterMs = DEFAULT_MAX_JITTER_MS;
+	if ((argc >= 6 && !ParseJitter(argv[5], &minJitterMs)) ||
+		(argc >= 7 && !ParseJitter(argv[6], &maxJitterMs))) {
+		printf("Invalid jitter: expected a number from 0 to 60000 ms\n");
+		return 1;
+	}
 	if (minJitterMs > maxJitterMs) {
 		printf("Invalid jitter range: min must not exceed max\n");
 		return 1;
@@ -140,7 +145,7 @@ int main(int argc, char** argv) {
 
 	WinsockManager winsock;
 	if (!winsock.IsInitialized()) {
-		SetConsoleCtrlHandler(0, FALSE);
+		SetConsoleCtrlHandler(ConsoleHandler, FALSE);
 		CloseHandle(shutdownRequested);
 		CloseHandle(cleanupDone);
 		shutdownRequested = 0;
@@ -153,7 +158,7 @@ int main(int argc, char** argv) {
 			argv[1],
 			advertisedHost,
 			servicePort)) {
-		SetConsoleCtrlHandler(0, FALSE);
+		SetConsoleCtrlHandler(ConsoleHandler, FALSE);
 		CloseHandle(shutdownRequested);
 		CloseHandle(cleanupDone);
 		shutdownRequested = 0;
@@ -167,7 +172,7 @@ int main(int argc, char** argv) {
 			discoveryPort,
 			minJitterMs,
 			maxJitterMs)) {
-		SetConsoleCtrlHandler(0, FALSE);
+		SetConsoleCtrlHandler(ConsoleHandler, FALSE);
 		CloseHandle(shutdownRequested);
 		CloseHandle(cleanupDone);
 		shutdownRequested = 0;
@@ -176,7 +181,7 @@ int main(int argc, char** argv) {
 	}
 
 	if (!listener.Start()) {
-		SetConsoleCtrlHandler(0, FALSE);
+		SetConsoleCtrlHandler(ConsoleHandler, FALSE);
 		CloseHandle(shutdownRequested);
 		CloseHandle(cleanupDone);
 		shutdownRequested = 0;
@@ -215,7 +220,7 @@ int main(int argc, char** argv) {
 	printf("[INFO] Service %s stopped\n", argv[1]);
 
 	SetEvent(cleanupDone);
-	SetConsoleCtrlHandler(0, FALSE);
+	SetConsoleCtrlHandler(ConsoleHandler, FALSE);
 	CloseHandle(shutdownRequested);
 	CloseHandle(cleanupDone);
 	shutdownRequested = 0;
