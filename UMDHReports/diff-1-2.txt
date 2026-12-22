@@ -1,0 +1,73 @@
+﻿// Debug library initialized ...
+7FF7F6B00000-7FF7F6B30FFF DBGHELP: ServiceApp - private symbols & lines 
+        C:\Users\Pavle\Desktop\IKP\IKP_Multicast-Broadcast_Discovery\x64\Debug\ServiceApp.pdb
+7FFB82AD0000-7FFB82D3BFFF DBGHELP: ntdll - public symbols  
+        C:\SymbolCache\ntdll.pdb\803C635F6BE3456C1FF07A4D2E3DF26E1\ntdll.pdb
+7FFB81010000-7FFB810DAFFF DBGHELP: KERNEL32 - public symbols  
+        C:\SymbolCache\kernel32.pdb\0BF637B6DECE13039ECF6DBB56047E071\kernel32.pdb
+7FFB7FC50000-7FFB80056FFF DBGHELP: KERNELBASE - public symbols  
+        C:\SymbolCache\kernelbase.pdb\651A15F1512AA7247B3E8DBBB8E041401\kernelbase.pdb
+7FFB81B50000-7FFB81BCFFFF DBGHELP: WS2_32 - public symbols  
+        C:\SymbolCache\ws2_32.pdb\7153DF0E612ADA0335268A1A19C6159E1\ws2_32.pdb
+7FFB80260000-7FFB803ABFFF DBGHELP: ucrtbase - public symbols  
+        C:\SymbolCache\ucrtbase.pdb\A362BE76B27BDC741D84737754DADCC01\ucrtbase.pdb
+7FFB80770000-7FFB80887FFF DBGHELP: RPCRT4 - public symbols  
+        C:\SymbolCache\rpcrt4.pdb\2DCF82848030E57C7BC78CBF327DBFD01\rpcrt4.pdb
+7FFA1B3E0000-7FFA1B410FFF DBGHELP: VCRUNTIME140D - private symbols & lines 
+        C:\SymbolCache\vcruntime140d.amd64.pdb\A327F2BB141273CD31B0E97AE9D6B4831\vcruntime140d.amd64.pdb
+7FFB66D40000-7FFB66D4EFFF DBGHELP: VCRUNTIME140_1D - public symbols  
+        C:\SymbolCache\vcruntime140_1d.amd64.pdb\1FDC1EA45886FA51C41D8A28380E755E1\vcruntime140_1d.amd64.pdb
+7FFA18910000-7FFA18B13FFF DBGHELP: ucrtbased - private symbols & lines 
+        C:\SymbolCache\ucrtbased.pdb\07213D35FFC7AB15CF10A42303FA809F2\ucrtbased.pdb
+7FFB5B960000-7FFB5BA4AFFF DBGHELP: windhawk - export symbols
+7FFB81F00000-7FFB81FBBFFF DBGHELP: ADVAPI32 - public symbols  
+        C:\SymbolCache\advapi32.pdb\319843FA434792DFC1C1AAC1851A375A1\advapi32.pdb
+7FFB821C0000-7FFB82268FFF DBGHELP: msvcrt - public symbols  
+        C:\SymbolCache\msvcrt.pdb\A69B9946ACBD86050016659B40A01E8D1\msvcrt.pdb
+7FFB776A0000-7FFB777C2FFF DBGHELP: WINHTTP - public symbols  
+        C:\SymbolCache\winhttp.pdb\87C533BE4C89333507B4776ECFCE763E1\winhttp.pdb
+7FFB810E0000-7FFB81187FFF DBGHELP: sechost - public symbols  
+        C:\SymbolCache\sechost.pdb\B90713950FC912A3070E7D213AD0769F1\sechost.pdb
+7FFB7EEB0000-7FFB7EF1AFFF DBGHELP: mswsock - public symbols  
+        C:\SymbolCache\mswsock.pdb\854F428F2F0194BEA5998440385C29361\mswsock.pdb
+//                                                                          
+// Each log entry has the following syntax:                                 
+//                                                                          
+// + BYTES_DELTA (NEW_BYTES - OLD_BYTES) NEW_COUNT allocs BackTrace TRACEID 
+// + COUNT_DELTA (NEW_COUNT - OLD_COUNT) BackTrace TRACEID allocations      
+//     ... stack trace ...                                                  
+//                                                                          
+// where:                                                                   
+//                                                                          
+//     BYTES_DELTA - increase in bytes between before and after log         
+//     NEW_BYTES - bytes in after log                                       
+//     OLD_BYTES - bytes in before log                                      
+//     COUNT_DELTA - increase in allocations between before and after log   
+//     NEW_COUNT - number of allocations in after log                       
+//     OLD_COUNT - number of allocations in before log                      
+//     TRACEID - decimal index of the stack trace in the trace database     
+//         (can be used to search for allocation instances in the original  
+//         UMDH logs).                                                      
+//                                                                          
+
+
+-      13 (  20673 -  20686)    256 allocs	BackTrace8AA6CDA5
++       0 (    256 -    256)	BackTrace8AA6CDA5	allocations
+
+	ntdll!RtlpCallInterceptRoutine+2AC
+	ntdll!RtlpAllocateNTHeapInternal+4AE
+	ntdll!RtlAllocateHeap+ABB
+	ucrtbased!heap_alloc_dbg_internal+205 (minkernel\crts\ucrt\src\appcrt\heap\debug_heap.cpp, 359)
+	ucrtbased!heap_alloc_dbg+4D (minkernel\crts\ucrt\src\appcrt\heap\debug_heap.cpp, 450)
+	ucrtbased!_malloc_dbg+2F (minkernel\crts\ucrt\src\appcrt\heap\debug_heap.cpp, 496)
+	ucrtbased!malloc+1E (minkernel\crts\ucrt\src\appcrt\heap\malloc.cpp, 27)
+	ServiceApp!`anonymous namespace'::DuplicateKey+5A (C:\Users\Pavle\Desktop\IKP\IKP_Multicast-Broadcast_Discovery\DataStructures\HashMap.cpp, 17)
+	ServiceApp!HashMap::Insert+104 (C:\Users\Pavle\Desktop\IKP\IKP_Multicast-Broadcast_Discovery\DataStructures\HashMap.cpp, 108)
+	ServiceApp!DiscoveryListener::RememberRequest+160 (C:\Users\Pavle\Desktop\IKP\IKP_Multicast-Broadcast_Discovery\Service\DiscoveryListener.cpp, 373)
+	ServiceApp!DiscoveryListener::Run+251 (C:\Users\Pavle\Desktop\IKP\IKP_Multicast-Broadcast_Discovery\Service\DiscoveryListener.cpp, 228)
+	ServiceApp!DiscoveryListener::ThreadEntry+3B (C:\Users\Pavle\Desktop\IKP\IKP_Multicast-Broadcast_Discovery\Service\DiscoveryListener.cpp, 158)
+	KERNEL32!BaseThreadInitThunk+17
+	ntdll!RtlUserThreadStart+2C
+
+
+Total decrease ==     13 requested +    -13 overhead =      0
