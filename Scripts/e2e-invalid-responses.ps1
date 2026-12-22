@@ -36,6 +36,7 @@ try {
     $client = Start-Process -FilePath $ClientPath -ArgumentList @(
         $name, 'random', [string]$TimeoutMs
     ) -RedirectStandardOutput $outputPath -WindowStyle Hidden -PassThru
+    [void]$client.Handle
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $requestId = $null
     $remote = [Net.IPEndPoint]::new([Net.IPAddress]::Any, 0)
