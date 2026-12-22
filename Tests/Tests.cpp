@@ -164,6 +164,7 @@ int main(int argc, char** argv) {
 	testsFailed += RunProtocolTests();
 	testsFailed += RunClientTests();
 
+	printf("\n--- Core unit checks ---\n");
 	TestCircularBuffer();
 	TestHashMap();
 	TestServiceInstance();

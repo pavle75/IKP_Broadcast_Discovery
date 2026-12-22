@@ -24,6 +24,7 @@ static void ClientCheck(bool condition, const char* label)
 
 int RunClientTests() 
 {
+    printf("\n--- Client tests ---\n");
     DynamicArray<int> values;
     ClientCheck(values.Initialize(1), "DynamicArray initialize");
     ClientCheck(values.Append(10), "DynamicArray first append");
@@ -91,6 +92,6 @@ int RunClientTests()
     ClientCheck(result.code == DiscoveryResultCode::ReceiveFailed,
         "Client reports transport receive failure");
 
-    printf("Client tests: %d passed, %d failed\n", clientPassed, clientFailed);
+    printf("\nClient tests: %d passed, %d failed\n", clientPassed, clientFailed);
     return clientFailed;
 }

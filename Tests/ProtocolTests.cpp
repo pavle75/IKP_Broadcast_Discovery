@@ -20,6 +20,7 @@ static void Check(bool ok, const char* name)
 
 int RunProtocolTests() 
 {
+    printf("\n--- Protocol tests ---\n");
     char buffer[MAX_DATAGRAM + 1];
     DiscoverRequest request = {}; 
     strcpy_s(request.service, "WeatherService"); 
@@ -73,6 +74,6 @@ int RunProtocolTests()
     memset(oversized, 'x', sizeof(oversized));
     Check(ParseDiscoverRequest(oversized, sizeof(oversized), &parsed) != ParseStatus::Ok,
         "Reject oversized request");
-    printf("Protocol tests: %d passed, %d failed\n", passed, failed);
+    printf("\nProtocol tests: %d passed, %d failed\n", passed, failed);
     return failed;
 }
