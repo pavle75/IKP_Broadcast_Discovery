@@ -14,7 +14,7 @@ and application port.
 | Team | Two-person student team |
 | Project Topic | UDP Broadcast Service Discovery |
 | Status | In Development and Testing |
-| Documentation | [Implementation and Integration](Documentation/Implementacija_i_integracija.md) |
+| Documentation | [IKP-Project-Documentation](Documentation/IKP-Project-Documentation.pdf) |
 
 ## Team Members
 
